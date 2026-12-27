@@ -23,9 +23,8 @@ Applications to agents:
 """
 
 from dataclasses import dataclass
-from typing import List, Tuple, Dict, Set
 from enum import Enum
-import numpy as np
+from typing import Any, Dict, List, Tuple
 
 
 class CrossingSign(Enum):
@@ -68,6 +67,8 @@ class Braid:
     """
     
     def __init__(self, num_strands: int):
+        if isinstance(num_strands, bool) or not isinstance(num_strands, int) or num_strands < 1:
+            raise ValueError("num_strands must be a positive integer")
         self.num_strands = num_strands
         self.strands: List[Strand] = []
         self.crossings: List[Crossing] = []
@@ -86,8 +87,14 @@ class Braid:
     def add_crossing(self, strand1: int, strand2: int, sign: CrossingSign, 
                      position: Tuple[float, float] = (0.5, 0.5)):
         """Add a crossing between two strands."""
-        if strand1 >= self.num_strands or strand2 >= self.num_strands:
+        if any(isinstance(index, bool) or not isinstance(index, int) for index in (strand1, strand2)):
+            raise ValueError("Strand indices must be integers")
+        if not 0 <= strand1 < self.num_strands or not 0 <= strand2 < self.num_strands:
             raise ValueError(f"Strand index out of range (max {self.num_strands-1})")
+        if strand1 == strand2:
+            raise ValueError("A crossing requires two distinct strands")
+        if not isinstance(sign, CrossingSign):
+            raise ValueError("sign must be a CrossingSign")
         
         crossing = Crossing(strand1, strand2, sign, position)
         self.crossings.append(crossing)
@@ -101,7 +108,7 @@ class Braid:
     
     def sigma(self, i: int, sign: CrossingSign = CrossingSign.OVER):
         """Apply braid generator σ_i: strand i crosses over/under strand i+1."""
-        if i < 0 or i >= self.num_strands - 1:
+        if isinstance(i, bool) or not isinstance(i, int) or i < 0 or i >= self.num_strands - 1:
             raise ValueError(f"Generator index out of range (max {self.num_strands-2})")
         self.add_crossing(i, i + 1, sign)
     
@@ -265,8 +272,14 @@ class AgentCoordinationTopology:
     
     def add_communication(self, agent1: int, agent2: int, comm_type: str = "message"):
         """Record a communication between agents."""
-        if agent1 >= self.num_agents or agent2 >= self.num_agents:
+        if any(isinstance(index, bool) or not isinstance(index, int) for index in (agent1, agent2)):
+            raise ValueError("Agent indices must be integers")
+        if not 0 <= agent1 < self.num_agents or not 0 <= agent2 < self.num_agents:
             raise ValueError(f"Agent index out of range (max {self.num_agents-1})")
+        if agent1 == agent2:
+            raise ValueError("Communication requires two distinct agents")
+        if not isinstance(comm_type, str) or not comm_type.strip():
+            raise ValueError("comm_type must be a non-empty string")
         
         self.communications.append((agent1, agent2, comm_type))
         
@@ -275,7 +288,7 @@ class AgentCoordinationTopology:
         idx1, idx2 = min(agent1, agent2), max(agent1, agent2)
         self.braid.add_crossing(idx1, idx2, sign)
     
-    def detect_deadlocks(self) -> List[Tuple[int, int]]:
+    def detect_deadlocks(self) -> List[Tuple[int, int, int]]:
         """
         Detect potential deadlocks via linking numbers.
         
@@ -289,7 +302,7 @@ class AgentCoordinationTopology:
                     deadlocks.append((i, j, link_num))
         return deadlocks
     
-    def analyze_coordination_pattern(self) -> Dict[str, any]:
+    def analyze_coordination_pattern(self) -> Dict[str, Any]:
         """Analyze the coordination pattern."""
         return {
             "num_agents": self.num_agents,
@@ -301,23 +314,27 @@ class AgentCoordinationTopology:
         }
     
     def simplify_coordination(self) -> Braid:
-        """Attempt to simplify coordination by removing redundant crossings."""
-        # Apply Reidemeister moves (simplified)
-        # R1: Remove twist (σ_i * σ_i⁻¹ = identity)
+        """Cancel adjacent inverse crossings without dropping unmatched crossings."""
         simplified = Braid(self.num_agents)
-        
-        i = 0
-        while i < len(self.braid.generators) - 1:
-            idx1, sign1 = self.braid.generators[i]
-            idx2, sign2 = self.braid.generators[i + 1]
-            
-            # Check for cancellation
-            if idx1 == idx2 and sign1 != sign2:
-                i += 2  # Skip both
+
+        retained: List[Crossing] = []
+        for crossing in self.braid.crossings:
+            if retained and {
+                retained[-1].strand1,
+                retained[-1].strand2,
+            } == {crossing.strand1, crossing.strand2} and retained[-1].sign != crossing.sign:
+                retained.pop()
             else:
-                simplified.sigma(idx1, sign1)
-                i += 1
-        
+                retained.append(crossing)
+
+        for crossing in retained:
+            simplified.add_crossing(
+                crossing.strand1,
+                crossing.strand2,
+                crossing.sign,
+                crossing.position,
+            )
+
         return simplified
     
     def __repr__(self):

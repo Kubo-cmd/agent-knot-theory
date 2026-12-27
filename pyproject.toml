@@ -19,12 +19,16 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
 ]
-dependencies = [
-    "numpy>=1.20.0",
-]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
 
 [project.urls]
 Homepage = "https://github.com/Kubo-cmd/agent-knot-theory"
 
 [tool.setuptools]
 py-modules = ["agent_knot_theory"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

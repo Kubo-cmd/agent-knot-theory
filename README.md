@@ -26,7 +26,7 @@ Knot theory studies closed loops in 3D space and their topological properties. F
 ## Installation
 
 ```bash
-pip install numpy
+python3 -m pip install -e .
 ```
 
 ## Usage
@@ -73,10 +73,11 @@ deadlocks = coord.detect_deadlocks()
 ## Testing
 
 ```bash
-python3 -m pytest test_knot_theory.py -v
+python3 -m pip install -e ".[test]"
+python3 -m pytest -q
 ```
 
-All 30 tests pass.
+The suite exercises production braid operations, validation boundaries, and coordination simplification. Treat the deadlock output as a deterministic structural heuristic, not proof of a runtime deadlock.
 
 ## License
 
